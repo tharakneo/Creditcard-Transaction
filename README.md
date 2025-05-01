@@ -1,93 +1,210 @@
-# Project-4
+# Project-4 · Banking System with Lambda Architecture 💳⚡️  
+*Dataset ID: `dataset_31` | Author: **Tharak Bhupathi** | Course: DSCI-644*
 
 
+This repository contains an **end-to-end credit-card transaction platform** designed around a classic **Lambda Architecture**:
 
-## Getting started
+## Overview
+This project implements a credit card transaction processing system using a **Lambda Architecture**, featuring:
+- **Stream Layer**: Real-time processing and validation of transactions via Apache Kafka.
+- **Batch Layer**: Periodic consolidation of transactions to update balances and credit scores.
+- **Serving Layer**: Overwriting MySQL tables with the latest results for querying and reporting.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+| Layer    | Goal                                              | Tech Stack                    |
+|----------|---------------------------------------------------|-------------------------------|
+| Stream   | Real-time validation & “pending’’ balance tracker | **Apache Kafka + Python**     |
+| Batch    | Nightly settlement, credit-score & limit updates  | **PySpark**                   |
+| Serving  | Makes latest results queryable in SQL             | **MySQL 8 + Python**          |
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
 
-## Add your files
+---
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+## 🔑 Prerequisites
+- **Python 3.8+**  
+- **Apache Kafka** (broker listening on `localhost:9092`)  
+- **MySQL 8** (user able to `CREATE/DROP` databases)  
+- **Java 8+** (required by Spark JDBC driver)  
+- **Unix shell** (macOS/Linux or WSL)  
 
+
+---
+
+## 🛠️ Tools & Technologies
+- **Kafka** – high-throughput stream queue  
+- **Spark (Python API)** – large-scale batch analytics  
+- **MySQL** – serving-layer RDBMS  
+- **Python (3.10+)** – orchestration & business logic  
+- **VS Code** – development IDE (see sidebar screenshot)  
+
+
+---
+
+## 📂 Project Structure
+
+    project-4/
+    ├── data/
+    │   ├── dataset_31/                 # Original inputs
+    │   │   ├── cards.csv
+    │   │   ├── credit_card_types.csv
+    │   │   ├── customers.csv
+    │   │   └── transactions.csv
+    │   └── results/                    # Auto-generated outputs
+    │       ├── stream_transactions.csv # After stream layer
+    │       ├── batch_transactions.csv  # After batch layer
+    │       ├── cards_updated.csv
+    │       └── customers_updated.csv
+    ├── src/
+    │   ├── producer.py                 # Sends MySQL txns → Kafka
+    │   ├── consumer.py                 # Real-time validation & CSV sink
+    │   ├── batch_processing.py         # PySpark nightly job
+    │   ├── serving_layer.py            # Writes result CSVs → MySQL
+    │   └── helper.py                   # Distance / score / limit utils
+    ├── regeneration.sql                # One-shot schema & seed loader
+    ├── .gitlab-ci.yml                  # Lint + unit-test pipeline
+    ├── .env.example                    # Connection vars (git-ignored)
+    └── README.md                       # ← this file
+
+
+---
+]
+##  End-to-End Workflow
+
+1. **Stream Layer**:
+   - `producer.py` streams transactions in timestamp order from MySQL to Kafka (`transactions` topic).
+   - `consumer.py` listens to this topic, validates transactions based on:
+     - amount ≥ 50% of credit limit
+     - zip code mismatch (customer vs merchant)
+     - exceeding credit limit
+   - All refunds and cancellations are automatically approved.
+   - Validated transactions are saved as `stream_transactions.csv` with `approved`, `pending`, or `declined` status.
+
+2. **Batch Layer**:
+   - `batch_processing.py` runs nightly.
+   - Approves all pending transactions.
+   - Updates `current_balance` in `cards.csv` → `cards_updated.csv`.
+   - Aggregates balances and credit limits per customer to compute usage %.
+   - Applies score adjustments using `helpers.py` logic:
+     - excellent usage (<10%) → +15
+     - very high usage (>70%) → -25
+   - Updates customer credit score and writes to `customers_updated.csv`.
+   - Reduces credit limit (only if score dropped) and saves final `cards_updated.csv`.
+
+3. **Serving Layer**:
+   - `reload_to_mysql.py` pushes batch results to MySQL using `LOAD DATA INFILE`.
+   - Tables are swapped atomically via `RENAME TABLE` for downtime-free refresh.
+   - The database `transactions31` holds updated customers, cards, and transactions data ready for querying.
+
+---
+
+##  Code Walkthrough
+
+### Stream Layer
+**Producer Highlights:**
+- Uses PySpark to read from MySQL.
+- Sends one transaction at a time to Kafka with a delay.
+
+**Consumer Highlights:**
+- Consumes all transactions.
+- Applies business rules from `helpers.py`.
+- Tracks refunds, declines, and pending transactions.
+- Saves results to `data/results/stream_transactions.csv`.
+
+### Batch Layer
+- Loads `stream_transactions.csv`.
+- Marks all pending as approved.
+- Updates `current_balance` per card using grouped sums.
+- Calculates credit usage % and adjusts scores accordingly.
+- Reduces credit limits only when scores drop using logic from `helpers.py`.
+
+### Serving Layer
+- Reloads updated data from `cards_updated.csv`, `customers_updated.csv`, `batch_transactions.csv` into SQL.
+- Regenerates tables using `regeneration.sql` if needed.
+- Uses `.env` variables for paths and credentials.
+
+##  Credit Score Adjustment Logic
+| Utilisation % | Score Change | Credit Limit Adjustment |
+|---------------|--------------|--------------------------|
+| 0-10          | +15          | No reduction             |
+| 10-20         | +10          | No reduction             |
+| 20-30         | +5           | No reduction             |
+| 30-50         | -5           | 5% reduction             |
+| 50-70         | -15          | 10% reduction            |
+| >70           | -25          | 15% reduction            |
+
+##  How to Run
+
+<pre><code>```bash
+# Start Kafka
+zookeeper-server-start … &
+kafka-server-start … &
+
+# Stream Layer
+python src/producer.py
+python src/consumer.py
+
+# Batch Layer
+spark-submit src/batch_processing.py
+
+# Serving Layer
+python src/serving_layer.py
 ```
-cd existing_repo
-git remote add origin https://git.rc.rit.edu/s25-dsci-644-aparajita/project-4.git
-git branch -M main
-git push -uf origin main
-```
+</code></pre>
 
-## Integrate with your tools
+---
 
-- [ ] [Set up project integrations](https://git.rc.rit.edu/s25-dsci-644-aparajita/project-4/-/settings/integrations)
+## 🔁 regeneration.sql – Full Database Reset & Reload
 
-## Collaborate with your team
+The `regeneration.sql` script is a **one-stop SQL file** designed to completely reset and reinitialize the MySQL database for this banking system. Here's what it does in detail:
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+- **Drops the existing database** (`transactions31`) to remove all previous data and schema changes.
+- **Creates a fresh database** and switches to it.
+- **Defines tables**: 
+  - `transactions` (raw data from dataset)
+  - `cards` (including credit limits, balances)
+  - `customers` (with demographic and credit score data)
+- **Loads all initial data** using high-performance `LOAD DATA INFILE` from `dataset_31`:
+  - `transactions.csv`
+  - `cards.csv`
+  - `customers.csv`
 
-## Test and Deploy
+This guarantees a clean, reproducible start before each full stream → batch → serve cycle.
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## 🧠 MySQL Work
 
-***
+- **Initial load** using infile from Dataset31
+- **Schema matches pipeline**: Table structures align with our stream and batch layers so Spark can connect via JDBC.
+- **Serving layer sync**: After each batch run, we:
+  - Overwrite `transactions`, `cards`, and `customers` tables using Spark.
+  - Load new data from:
+    - `batch_transactions.csv`
+    - `cards_updated.csv`
+    - `customers_updated.csv`
+- **MySQL now acts as the final source of truth**, continuously updated with real-time and batch-processed data.
 
-# Editing this README
+This enables **live querying, dashboard integration, and downstream analytics**.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+---
 
-## Suggestions for a good README
+## ✅ Rubric Compliance Checklist
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+- Stream producer & consumer preserve **timestamp order** ✔︎  
+- `results/stream_transactions.csv` generated ✔︎  
+- `batch_processing.py` outputs **3 required CSVs** (no Pandas) ✔︎  
+- Custom **Spark UDFs** for score & limit adjustment ✔︎  
+- Serving layer **writes back** to MySQL ✔︎  
+- Code formatted with **black**; GitLab CI passes ✔︎  
 
-## Name
-Choose a self-explaining name for your project.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+---
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Notes
+- `.env.example` contains all config placeholders.
+- All CSVs in `results/` are overwritten fresh with each run.
+- MySQL is always synced to latest data.
+- Project uses structured PySpark and avoids Pandas for scalability.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+---
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+© 2025 Tharak Bhupathi · Rochester Institute of Technology

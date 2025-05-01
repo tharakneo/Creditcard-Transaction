@@ -1,0 +1,31 @@
+customer_id,name,phone_number,address,email,credit_score,annual_income,score_change
+1,Michael Taylor,350-958-1542,"709 Terrence Track, Staten Island, NY 11832",nicholsjennifer@example.org,669,22200.0,10
+2,Breanna Nichols,220-988-7601,"8620 Tina Bypass, Niagara Falls, NY 13911",nfox@example.net,780,85500.0,15
+3,Jennifer Gonzalez,878-760-1983,"9779 David Trail, Yonkers, NY 13369",philip93@example.org,708,48200.0,5
+4,Tiffany Roberson,649-866-4577,"3341 Robert Shore, Staten Island, NY 16018",dennis26@example.org,754,451600.0,15
+5,Robert Clark,500-542-7490,"5418 Jessica Ways, Yonkers, NY 17045",mblair@example.com,701,57300.0,15
+6,George Foster,890-502-2532,"1562 Timothy Greens, Albany, NY 12898",susan14@example.org,703,66000.0,10
+7,Riley Brooks,665-407-6471,"1568 Davis Fields, Utica, NY 14431",caldwelljustin@example.com,771,41200.0,15
+8,Jill Mccormick,366-930-3488,"4386 Daniel Flats, Bronx, NY 11335",adamsmorgan@example.net,765,71600.0,15
+9,Micheal Dickerson,341-942-9153,"6102 Susan Flats, Troy, NY 19017",nbrown@example.net,738,59900.0,10
+10,Kevin Bond MD,796-489-8304,"7699 Dalton Ridge, Schenectady, NY 13016",xdudley@example.org,751,883800.0,15
+11,Mrs. Alexandra Brooks,665-771-9411,"820 Burns Tunnel, Rochester, NY 13428",sean02@example.org,662,41800.0,15
+12,Theresa Delacruz,533-336-7087,"8586 Sandra Ford, Rochester, NY 19747",angelahansen@example.net,751,114400.0,15
+13,Julia Love,344-451-7237,"6215 Perez Fields, Buffalo, NY 10163",xnguyen@example.org,662,35700.0,15
+14,Lauren Martin,829-480-5240,"9623 Garner Highway, Yonkers, NY 14007",oconnorjared@example.org,747,136400.0,15
+15,Michael Weaver,419-529-6662,"6575 Khan Ford, Brooklyn, NY 17633",samanthaadams@example.org,721,97400.0,15
+16,Deanna Harris,867-484-3974,"1081 Thomas Views, Yonkers, NY 19777",jason07@example.com,656,78400.0,15
+17,Michael Richardson,975-491-5922,"7763 John Islands, New York, NY 10464",cameronwright@example.net,643,42700.0,5
+18,Destiny White,298-886-4073,"3821 Beasley Mission, Yonkers, NY 19285",joneseric@example.com,733,139700.0,10
+19,Peter Turner,893-418-4631,"7684 Tina Harbor, White Plains, NY 14466",bethanypowell@example.org,735,38100.0,10
+20,Patricia Horn,762-263-6370,"3923 Cassie Vista, Brooklyn, NY 16541",andrewescobar@example.com,796,123900.0,15
+21,Debbie Moody,751-651-9946,"781 Nunez Path, Albany, NY 15063",jbyrd@example.org,703,59700.0,5
+22,Michael Williams,372-291-8622,"4453 Williams Ports, Troy, NY 17053",usutton@example.com,714,20500.0,15
+23,Nicholas Wolf,900-656-1636,"5280 Laura Circle, Utica, NY 13630",dtaylor@example.com,805,124600.0,15
+24,Scott Payne,293-664-1914,"8463 Lindsey Lodge, Cheektowaga, NY 16384",johnsonleah@example.com,725,153000.0,-5
+25,April Shelton,631-993-6131,"6244 Castillo Neck, Binghamton, NY 13455",joe17@example.com,653,31700.0,15
+26,Erica Price,972-310-6082,"1133 Sharon Lock, Buffalo, NY 13421",drobinson@example.net,763,167800.0,15
+27,Paul Taylor,688-560-3347,"1282 Williams Stream, White Plains, NY 11587",ronnie84@example.org,737,71200.0,15
+28,Shelby Harrell,992-532-2969,"9847 Brown Ways, Cheektowaga, NY 15480",deannamcdonald@example.com,646,99300.0,15
+29,Sandra Harper,598-808-8231,"8355 Peterson Manor, Buffalo, NY 14284",lcooper@example.net,728,113800.0,15
+30,Caroline Webster,636-664-3956,"2756 Penny Via, Staten Island, NY 12782",ericksonkyle@example.net,700,114200.0,10
