@@ -12,10 +12,9 @@ JDBC_PATH = os.getenv(
     "MYSQL_CONNECTOR_PATH", "/Users/tharakneo/project-4/mysql-connector-j-9.1.0.jar"
 )
 
-# CSV result files to overwrite original tables
+# CSV result files to overwrite only cards and customers tables
 BASE_PATH = os.getenv("OUTPUT_PATH", "/Users/tharakneo/project-4/data/results")
 CSV_TABLES = {
-    "transactions": f"{BASE_PATH}/batch_transactions.csv",
     "cards": f"{BASE_PATH}/cards_updated.csv",
     "customers": f"{BASE_PATH}/customers_updated.csv",
 }

@@ -49,7 +49,7 @@ class StreamProducer:
             }
             self.producer.send("transactions", txn_dict)
             print(f"[PRODUCED] Transaction ID: {txn_dict['transaction_id']}")
-            time.sleep(0.1)
+            time.sleep(0.001)
 
         self.producer.flush()
         self.producer.close()
