@@ -131,24 +131,33 @@ This project implements a credit card transaction processing system using a **La
 | 50-70         | -15          | 10% reduction            |
 | >70           | -25          | 15% reduction            |
 
-##  How to Run
+# HOW TO RUN 
 
-<pre><code>```bash
-# Start Kafka
-zookeeper-server-start … &
-kafka-server-start … &
+# 1. Stream Layer
+# Start the consumer (it will listen for 20 s and then timeout)
+#   → “Waiting for producer…” prompt appears
+python3 src/consumer.py
 
-# Stream Layer
-python src/producer.py
-python src/consumer.py
+# In ANOTHER terminal:
+# Run the producer (0.001 s sleep between messages)
+#   → “[PRODUCED] Transaction ID: …” and real-time declines appear
+python3 src/producer.py
 
-# Batch Layer
-spark-submit src/batch_processing.py
+# After the consumer’s 20 s timeout, it prints:
+#   Total rows processed: X
+#   Pending: Y
+#   Declined: Z
+# (Adjust the timeout in consumer.py if needed)
 
-# Serving Layer
-python src/serving_layer.py
-```
-</code></pre>
+# 2. Batch Layer
+python3 src/batch_processing.py
+
+# 3. Serving Layer
+python3 src/serving_layer.py
+
+# 4. (Optional) Full DB reset & reload—only after serving layer completes:
+mysql -u root -p --local-infile=1 transactions31 < src/regeneration.sql
+
 
 ---
 
