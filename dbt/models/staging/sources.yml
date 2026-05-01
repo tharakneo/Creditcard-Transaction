@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: transactions31
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: "{{ env_var('BQ_DATASET', 'transactions31') }}"
+    tables:
+      - name: stream_transactions
+        columns:
+          - name: transaction_id
+            tests: [not_null, unique]
+          - name: status
+            tests:
+              - accepted_values:
+                  values: ["pending", "declined"]
+          - name: amount
+            tests: [not_null]
+          - name: card_id
+            tests: [not_null]
+
+      - name: cards
+        columns:
+          - name: card_id
+            tests: [not_null, unique]
+          - name: credit_limit
+            tests: [not_null]
+
+      - name: customers
+        columns:
+          - name: customer_id
+            tests: [not_null, unique]
+          - name: credit_score
+            tests: [not_null]

@@ -1,0 +1,16 @@
+name: creditcard_pipeline
+version: "1.0.0"
+profile: creditcard_pipeline
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+models:
+  creditcard_pipeline:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    final:
+      +materialized: table

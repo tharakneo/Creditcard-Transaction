@@ -1,11 +1,12 @@
 image: python:3.12
 
 variables:
-  DATASET_NUMBER: "16"  # Change this number to match your dataset
+  DATASET_NUMBER: "31"
 
 stages:
   - format
   - complexity
+  - dbt
 
 format_check:
   stage: format
@@ -19,8 +20,6 @@ format_check:
     - merge_requests
     - main
 
-
-
 function_length_check:
   stage: complexity
   before_script:
@@ -30,9 +29,9 @@ function_length_check:
     - |
       flake8 . --max-complexity=10 --max-function-length=50 \
         --select=C901,CFQ \
-        --per-file-ignores="__init__.py:F401" \
+        --per-file-ignores="__init__.py:F401,dbt/**" \
         --format="%(path)s:%(row)d: [%(code)s] %(text)s" > flake8_output.txt || true
-      
+
       if [ -s flake8_output.txt ]; then
         echo "❌ Found the following issues:"
         echo "------------------------------"
@@ -47,6 +46,18 @@ function_length_check:
       else
         echo "✅ All functions are within acceptable length and complexity!"
       fi
+  only:
+    - merge_requests
+    - main
+
+dbt_compile_check:
+  stage: dbt
+  before_script:
+    - pip install dbt-bigquery
+  script:
+    - echo "Compiling dbt models..."
+    - cd dbt && dbt compile --profiles-dir . --target dev --no-version-check
+    - echo "✅ dbt compile passed — all SQL models are valid."
   only:
     - merge_requests
     - main

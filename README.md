@@ -1,5 +1,5 @@
-# Project-4 · Banking System with Lambda Architecture 💳⚡️  
-*Dataset ID: `dataset_31` | Author: **Tharak Bhupathi** | Course: DSCI-644*
+# Creditcard-Transaction · Banking System with Lambda Architecture 
+Author: **Tharak Bhupathi**
 
 
 This repository contains an **end-to-end credit-card transaction platform** designed around a classic **Lambda Architecture**:
@@ -7,23 +7,23 @@ This repository contains an **end-to-end credit-card transaction platform** desi
 ## Overview
 This project implements a credit card transaction processing system using a **Lambda Architecture**, featuring:
 - **Stream Layer**: Real-time processing and validation of transactions via Apache Kafka.
-- **Batch Layer**: Periodic consolidation of transactions to update balances and credit scores.
-- **Serving Layer**: Overwriting MySQL tables with the latest results for querying and reporting.
+- **Batch Layer**: SQL-based transformations (via dbt) to settle transactions, update balances and credit scores.
+- **Serving Layer**: BigQuery tables ready for querying and reporting.
 
-| Layer    | Goal                                              | Tech Stack                    |
-|----------|---------------------------------------------------|-------------------------------|
-| Stream   | Real-time validation & “pending’’ balance tracker | **Apache Kafka + Python**     |
-| Batch    | Nightly settlement, credit-score & limit updates  | **PySpark**                   |
-| Serving  | Makes latest results queryable in SQL             | **MySQL 8 + Python**          |
+| Layer    | Goal                                              | Tech Stack                      |
+|----------|---------------------------------------------------|---------------------------------|
+| Stream   | Real-time validation & “pending” balance tracker | **Apache Kafka + Python**       |
+| Batch    | Nightly settlement, credit-score & limit updates  | **dbt + BigQuery**              |
+| Serving  | Makes latest results queryable in SQL             | **BigQuery**                    |
 
 
 ---
 
 ## 🔑 Prerequisites
-- **Python 3.8+**  
+- **Python 3.10+**  
 - **Apache Kafka** (broker listening on `localhost:9092`)  
-- **MySQL 8** (user able to `CREATE/DROP` databases)  
-- **Java 8+** (required by Spark JDBC driver)  
+- **Google Cloud Project** with BigQuery enabled
+- **Service Account Key** (JSON) with BigQuery Editor role
 - **Unix shell** (macOS/Linux or WSL)  
 
 
@@ -31,17 +31,17 @@ This project implements a credit card transaction processing system using a **La
 
 ## 🛠️ Tools & Technologies
 - **Kafka** – high-throughput stream queue  
-- **Spark (Python API)** – large-scale batch analytics  
-- **MySQL** – serving-layer RDBMS  
-- **Python (3.10+)** – orchestration & business logic  
-- **VS Code** – development IDE (see sidebar screenshot)  
+- **dbt** – SQL-based data transformations with testing  
+- **BigQuery** – data warehouse & serving layer  
+- **Python (3.10+)** – stream producer/consumer & data loading  
+- **VS Code** – development IDE  
 
 
 ---
 
 ## 📂 Project Structure
 
-    project-4/
+    Creditcard-Transaction-1/
     ├── data/
     │   ├── dataset_31/                 # Original inputs
     │   │   ├── cards.csv
@@ -56,70 +56,98 @@ This project implements a credit card transaction processing system using a **La
     ├── src/
     │   ├── producer.py                 # Sends MySQL txns → Kafka
     │   ├── consumer.py                 # Real-time validation & CSV sink
-    │   ├── batch_processing.py         # PySpark nightly job
-    │   ├── serving_layer.py            # Writes result CSVs → MySQL
+    │   ├── load_stream.py              # CSV → BigQuery loader
     │   └── helper.py                   # Distance / score / limit utils
-    ├── regeneration.sql                # One-shot schema & seed loader
-    ├── .gitlab-ci.yml                  # Lint + unit-test pipeline
+    ├── dbt/                            # dbt project
+    │   ├── dbt_project.yml
+    │   ├── profiles.yml
+    │   ├── models/
+    │   │   ├── staging/
+    │   │   ├── intermediate/
+    │   │   └── final/
+    │   ├── macros/
+    │   └── tests/
+    ├── .gitlab-ci.yml                  # Lint + dbt compile pipeline
     ├── .env.example                    # Connection vars (git-ignored)
+    ├── requirements.txt                # Python dependencies
+    ├── SETUP_NOTES.md                  # Detailed setup & run guide
     └── README.md                       # ← this file
 
 
 ---
-]
 ##  End-to-End Workflow
 
 1. **Stream Layer**:
-   - `producer.py` streams transactions in timestamp order from MySQL to Kafka (`transactions` topic).
-   - `consumer.py` listens to this topic, validates transactions based on:
+   - `src/producer.py` streams transactions in timestamp order from MySQL to Kafka (`transactions` topic).
+   - `src/consumer.py` listens to this topic, validates transactions based on:
      - amount ≥ 50% of credit limit
      - zip code mismatch (customer vs merchant)
      - exceeding credit limit
    - All refunds and cancellations are automatically approved.
-   - Validated transactions are saved as `stream_transactions.csv` with `approved`, `pending`, or `declined` status.
+   - Validated transactions are saved as `data/results/stream_transactions.csv` with `approved`, `pending`, or `declined` status.
 
-2. **Batch Layer**:
-   - `batch_processing.py` runs nightly.
-   - Approves all pending transactions.
-   - Updates `current_balance` in `cards.csv` → `cards_updated.csv`.
-   - Aggregates balances and credit limits per customer to compute usage %.
-   - Applies score adjustments using `helpers.py` logic:
-     - excellent usage (<10%) → +15
-     - very high usage (>70%) → -25
-   - Updates customer credit score and writes to `customers_updated.csv`.
-   - Reduces credit limit (only if score dropped) and saves final `cards_updated.csv`.
+2. **CSV → BigQuery Bridge**:
+   - `src/load_stream.py` reads `stream_transactions.csv` and loads it into BigQuery table `stream_transactions`.
+   - Enables the batch layer to process the stream results via SQL.
 
-3. **Serving Layer**:
-   - `reload_to_mysql.py` pushes batch results to MySQL using `LOAD DATA INFILE`.
-   - Tables are swapped atomically via `RENAME TABLE` for downtime-free refresh.
-   - The database `transactions31` holds updated customers, cards, and transactions data ready for querying.
+3. **Batch Layer** (dbt):
+   - dbt SQL models process transactions in BigQuery:
+     - `int_approved_transactions` — promotes pending → approved
+     - `int_card_balances` — sums approved amounts per card
+     - `int_customer_usage` — calculates utilization % per customer
+     - `final_customers` — applies credit score adjustments (using `credit_score_adjustment` macro)
+     - `final_cards` — updates balances and reduces limits on score drops
+   - All logic mirrors the original `batch_processing.py` and `helper.py` in pure SQL.
+
+4. **Serving Layer**:
+   - dbt materializations write `final_customers` and `final_cards` as physical tables in BigQuery.
+   - The dataset `transactions31` holds all current data ready for querying and downstream analytics.
 
 ---
 
 ##  Code Walkthrough
 
 ### Stream Layer
-**Producer Highlights:**
-- Uses PySpark to read from MySQL.
-- Sends one transaction at a time to Kafka with a delay.
+**`src/producer.py`:**
+- Reads `transactions` table from MySQL via Spark JDBC.
+- Publishes to Kafka topic `transactions` in timestamp order (1ms delay).
 
-**Consumer Highlights:**
-- Consumes all transactions.
-- Applies business rules from `helpers.py`.
-- Tracks refunds, declines, and pending transactions.
-- Saves results to `data/results/stream_transactions.csv`.
+**`src/consumer.py`:**
+- Consumes Kafka messages, applies real-time validation rules from `helper.py`.
+- Marks transactions as `pending` or `declined`.
+- Writes results to `data/results/stream_transactions.csv`.
 
-### Batch Layer
-- Loads `stream_transactions.csv`.
-- Marks all pending as approved.
-- Updates `current_balance` per card using grouped sums.
-- Calculates credit usage % and adjusts scores accordingly.
-- Reduces credit limits only when scores drop using logic from `helpers.py`.
+### Bridge Layer
+**`src/load_stream.py`:**
+- Reads `stream_transactions.csv`.
+- Loads all rows into BigQuery table `stream_transactions` using the BigQuery client.
+- Handles type conversion (transaction_id → int64, amount → numeric, etc.).
 
-### Serving Layer
-- Reloads updated data from `cards_updated.csv`, `customers_updated.csv`, `batch_transactions.csv` into SQL.
-- Regenerates tables using `regeneration.sql` if needed.
-- Uses `.env` variables for paths and credentials.
+### Batch Layer (dbt)
+All transformations run in BigQuery as SQL models:
+
+1. **Staging** — casts raw columns to proper types.
+2. **Intermediate** — builds reusable views:
+   - `int_approved_transactions`: promote pending → approved
+   - `int_card_balances`: sum approved amounts per card
+   - `int_customer_usage`: compute utilization % per customer
+3. **Final** — materializes as physical tables:
+   - `final_customers`: updates credit scores using the `credit_score_adjustment` macro
+   - `final_cards`: updates balances and adjusts credit limits
+4. **Tests** — validates no pending transactions remain and credit scores stay within bounds.
+
+### Credit Score Adjustment
+The `credit_score_adjustment` macro in `dbt/macros/` translates the Python logic from `helper.py` directly to SQL:
+
+```sql
+case
+    when usage_pct <= 10  then  15
+    when usage_pct <= 20  then  10
+    -- ... (6 tiers total, matching helper.py)
+end
+```
+
+This ensures the transformation logic is single-source-of-truth: documented once in SQL, reused consistently.
 
 ##  Credit Score Adjustment Logic
 | Utilisation % | Score Change | Credit Limit Adjustment |
@@ -133,50 +161,82 @@ This project implements a credit card transaction processing system using a **La
 
 # HOW TO RUN 
 
-# 1. Stream Layer
-# Start the consumer (it will listen for 20 s and then timeout)
-#   → “Waiting for producer…” prompt appears
+## Setup
+1. Set up a Google Cloud project with BigQuery enabled
+2. Create a service account and download the JSON key
+3. Copy `.env.example` to `.env` and fill in:
+   - `GCP_PROJECT_ID`
+   - `GOOGLE_APPLICATION_CREDENTIALS` (path to service account JSON)
+   - MySQL credentials (for the producer only)
+4. Install dbt dependencies: `pip install dbt-bigquery`
+
+## Running the Pipeline
+
+### 1. Stream Layer
+Start the consumer (it will listen for 20 s and then timeout):
+```bash
 python3 src/consumer.py
+```
 
-# In ANOTHER terminal:
-# Run the producer (0.001 s sleep between messages)
-#   → “[PRODUCED] Transaction ID: …” and real-time declines appear
+In ANOTHER terminal, run the producer:
+```bash
 python3 src/producer.py
+```
 
-# After the consumer’s 20 s timeout, it prints:
-#   Total rows processed: X
-#   Pending: Y
-#   Declined: Z
-# (Adjust the timeout in consumer.py if needed)
+After the consumer times out, it prints:
+```
+Total rows processed: X
+Pending: Y
+Declined: Z
+```
 
-# 2. Batch Layer
-python3 src/batch_processing.py
+### 2. Load Stream Results to BigQuery
+```bash
+python3 src/load_stream.py
+```
 
-# 3. Serving Layer
-python3 src/serving_layer.py
+### 3. Run Batch Transformations (dbt)
+```bash
+cd dbt && dbt run --target dev
+```
 
-# 4. (Optional) Full DB reset & reload—only after serving layer completes:
-mysql -u root -p --local-infile=1 transactions31 < src/regeneration.sql
+### 4. Test Data Quality (optional)
+```bash
+cd dbt && dbt test --target dev
+```
 
 
 ---
 
-## 🔁 regeneration.sql – Full Database Reset & Reload
+## 🗂️ dbt Project Structure
 
-The `regeneration.sql` script is a **one-stop SQL file** designed to completely reset and reinitialize the MySQL database for this banking system. Here's what it does in detail:
+```
+dbt/
+├── dbt_project.yml              # Project config, materializations
+├── profiles.yml                 # BigQuery connection settings
+├── models/
+│   ├── staging/                 # Raw table aliases with proper types
+│   │   ├── sources.yml          # Declares stream_transactions, cards, customers
+│   │   ├── stg_stream_transactions.sql
+│   │   ├── stg_cards.sql
+│   │   └── stg_customers.sql
+│   ├── intermediate/            # Business logic building blocks
+│   │   ├── int_approved_transactions.sql
+│   │   ├── int_card_balances.sql
+│   │   └── int_customer_usage.sql
+│   └── final/                   # Physical tables written to BigQuery
+│       ├── final_customers.sql
+│       └── final_cards.sql
+├── macros/
+│   └── credit_score_adjustment.sql  # SQL macro for score tier logic
+└── tests/
+    ├── assert_no_pending_after_batch.sql
+    └── assert_credit_score_bounds.sql
+```
 
-- **Drops the existing database** (`transactions31`) to remove all previous data and schema changes.
-- **Creates a fresh database** and switches to it.
-- **Defines tables**: 
-  - `transactions` (raw data from dataset)
-  - `cards` (including credit limits, balances)
-  - `customers` (with demographic and credit score data)
-- **Loads all initial data** using high-performance `LOAD DATA INFILE` from `dataset_31`:
-  - `transactions.csv`
-  - `cards.csv`
-  - `customers.csv`
-
-This guarantees a clean, reproducible start before each full stream → batch → serve cycle.
+**Model Dependencies:**
+- Views (`staging/`, `intermediate/`) are rebuilt on demand
+- Tables (`final/`) overwrite cards and customers in BigQuery
 
 ---
 

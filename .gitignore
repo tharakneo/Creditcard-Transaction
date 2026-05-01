@@ -1,2 +1,39 @@
 .env
-mysql-connector-j-9.1.0.jar
+.env.local
+*.jar
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Data outputs (CSVs are regenerated each run)
+data/results/*.csv
+
+# GCP credentials
+.gcp/
+*.json
+
+# Reports & documentation (local only)
+report_Creditcard-Transaction.md
+BIGQUERY_SETUP.md
+SETUP_NOTES.md
+.DS_Store
+dbt/.user.yml

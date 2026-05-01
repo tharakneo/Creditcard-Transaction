@@ -1,0 +1,14 @@
+# Stream Layer
+pyspark==3.5.0
+kafka-python==2.0.2
+mysql-connector-python==8.2.0
+
+# Batch Layer (dbt)
+dbt-bigquery==1.7.0
+
+# Utilities
+python-dotenv==1.0.0
+google-cloud-bigquery==3.14.0
+black==24.1.0
+flake8==7.0.0
+mccabe==0.7.0
